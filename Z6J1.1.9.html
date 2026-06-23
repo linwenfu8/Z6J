@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>砸tm六家 - 输了发钱版</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <style>
+        :root {
+            --gold: #ffd700;
+            --gold-light: #fff176;
+            --neon-blue: #00e5ff;
+            --neon-orange: #ff9100;
+            --table-green: radial-gradient(circle at center, #1b5e20 0%, #0d2b11 70%, #051408 100%);
+            --btn-yellow: linear-gradient(180deg, #ffe082 0%, #ff8f00 100%);
+            --btn-blue: linear-gradient(180deg, #80d8ff 0%, #0091ea 100%);
+            --btn-purple: linear-gradient(180deg, #e040fb 0%, #6a1b9a 100%);
+            --glass-border: rgba(255, 255, 255, 0.12);
+        }
+
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0; 
+            user-select: none; 
+        }
+
+        body { 
+            font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; 
+            background: #020603; 
+            color: #e0e0e0; 
+            overflow: hidden; 
+            width: 100vw; 
+            height: 100vh; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+        }
+
+        .app-wrapper { 
+            width: 1366px;
+            height: 768px;
+            background: #041006;
+            border: 5px solid #1a1a1a;
+            border-radius: 20px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.85);
+            display: flex;
+            overflow: hidden;
+            position: absolute;
+            transform-origin: center center;
+        }
+
+        .screen-lobby { 
+            position: absolute; 
+            inset: 0; 
+            z-index: 40; 
+            background: radial-gradient(circle at center, #0d3c1a 0%, #020c04 100%); 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            padding: 40px; 
+        }
+
+        .lobby-logo { 
+            font-size: 4rem; 
+            font-weight: 900; 
+            background: linear-gradient(to bottom, #fff7c2 0%, #ffb300 60%, #b78100 100%); 
+            -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent; 
+            text-shadow: 0 6px 15px rgba(0,0,0,0.8); 
+            margin-bottom: 10px; 
+            letter-spacing: 6px; 
+        }
+
+        .lobby-sub { 
+            font-size: 1.1rem; 
+            color: #81c784; 
+            margin-bottom: 40px; 
+            letter-spacing: 2px; 
+        }
+
+        .lobby-panel {
+            width: 400px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid #2e7d32;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .jj-input-group { 
+            background: rgba(0, 0, 0, 0.5); 
+            border: 1px solid #4caf50; 
+            border-radius: 8px; 
+            padding: 2px 15px; 
+            display: flex; 
+            align-items: center; 
+            margin-bottom: 15px; 
+        }
+
+        .jj-input-group input { 
+            background: none; border: none; color: #fff; padding: 12px 0; font-size: 1rem; outline: none; width: 100%; 
+        }
+
+        .jj-btn { 
+            width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #fff; font-size: 1.1rem; font-weight: bold; cursor: pointer; color: #fff; text-shadow: 0 2px 3px rgba(0,0,0,0.5); transition: all 0.2s ease; margin-top: 10px;
+        }
+        .jj-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        .jj-btn:active { transform: translateY(1px); }
+        .btn-gold { background: var(--btn-yellow); color: #422100; border-color: #ffe082; }
+        .btn-outline { background: rgba(255,255,255,0.05); color: var(--gold); border-color: rgba(255, 215, 0, 0.4); }
+
+        .screen-room { 
+            display: none; 
+            flex: 1; 
+            width: 100%;
+            height: 100%;
+        }
+
+        .main-table-zone {
+            flex: 1;
+            height: 100%;
+            background: var(--table-green);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            border-right: 3px solid #111;
+            box-shadow: inset 0 0 80px rgba(0,0,0,0.6);
+        }
+
+        .room-header { 
+            height: 45px; background: rgba(0, 0, 0, 0.5); display: flex; justify-content: space-between; align-items: center; padding: 0 20px; border-bottom: 1.5px solid var(--glass-border); font-size: 0.9rem;
+        }
+        .room-id { color: var(--gold); font-weight: bold; background: rgba(255,215,0,0.1); padding: 3px 12px; border-radius: 6px; border: 1px solid rgba(255,215,0,0.3); }
+        .exit-btn { background: linear-gradient(180deg, #ff8a80 0%, #d50000 100%); border: 1px solid #ffb2ab; padding: 4px 12px; border-radius: 6px; color: white; font-weight: bold; cursor: pointer; font-size: 0.8rem; }
+
+        .poker-table-surface {
+            flex: 1;
+            position: relative;
+            margin: 20px;
+            border: 2px dashed rgba(255,215,0,0.1);
+            border-radius: 100px;
+        }
+
+        .jj-seat { 
+            position: absolute; width: 130px; background: rgba(3, 15, 6, 0.95); border: 2px solid #4caf50; border-radius: 10px; padding: 10px 8px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.6); transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1); cursor: pointer; 
+        }
+        .jj-seat:hover { transform: scale(1.05); background: rgba(5, 25, 10, 0.95); }
+        .jj-seat.t-a { border-color: var(--neon-blue); }
+        .jj-seat.t-b { border-color: var(--neon-orange); }
+        .jj-seat.is-me { border-color: #fff !important; box-shadow: 0 0 15px #00b0ff, 0 8px 20px rgba(0,0,0,0.7); background: rgba(0,40,80,0.3); }
+        
+        .poker-table-surface.swap-mode-active .jj-seat:not(.is-me) {
+            border: 2px dotted var(--gold) !important;
+            animation: seat-swap-glow 1s infinite alternate ease-in-out;
+        }
+        @keyframes seat-swap-glow {
+            0% { box-shadow: 0 0 5px rgba(255,215,0,0.3); }
+            100% { box-shadow: 0 0 20px rgba(255,215,0,0.8); background: rgba(255,215,0,0.08); }
+        }
+
+        .jj-seat.active-turn { 
+            border-color: var(--gold) !important; 
+            background: rgba(46, 125, 50, 0.3) !important; 
+            box-shadow: 0 0 30px rgba(255,215,0,0.8), 0 0 8px #fff;
+            z-index: 10;
+        }
+
+        .view-slot-0 { bottom: 10px; left: 50%; transform: translateX(-50%); } 
+        .view-slot-0.active-turn { transform: translateX(-50%) translateY(-12px) scale(1.05); }
+        .view-slot-1 { bottom: 35%; left: 20px; }
+        .view-slot-1.active-turn { transform: translateX(12px) scale(1.05); }
+        .view-slot-2 { top: 15%; left: 20px; }
+        .view-slot-2.active-turn { transform: translateX(12px) scale(1.05); }
+        .view-slot-3 { top: 10px; left: 50%; transform: translateX(-50%); }
+        .view-slot-3.active-turn { transform: translateX(-50%) translateY(12px) scale(1.05); }
+        .view-slot-4 { top: 15%; right: 20px; }
+        .view-slot-4.active-turn { transform: translateX(-12px) scale(1.05); }
+        .view-slot-5 { bottom: 35%; right: 20px; }
+        .view-slot-5.active-turn { transform: translateX(-12px) scale(1.05); }
+
+        .table-center-flow {
+            position: absolute; inset: 40px 40px; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 2; pointer-events: none;
+        }
+        .center-btn-group { display: flex; gap: 8px; margin-bottom: 15px; pointer-events: auto; flex-wrap: wrap; justify-content: center;}
+        .center-invite-btn { 
+            background: var(--btn-yellow); color: #3e1f00; border: 1px solid #fff; padding: 8px 16px; font-size: 0.85rem; font-weight: 800; border-radius: 6px; cursor: pointer; box-shadow: 0 4px 0 #b56a00;
+        }
+        .center-invite-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #b56a00; }
+
+        .center-pool { 
+            background: rgba(1, 12, 4, 0.95); padding: 15px 25px; border-radius: 12px; border: 2px dashed rgba(255,215,0,0.3); display: none; color: #fff; box-shadow: 0 12px 35px rgba(0,0,0,0.85); text-align: center; max-width: 900px; min-width: 300px; transition: border-color 0.2s ease;
+        }
+        
+        .center-pool.pool-team-a { border: 2px solid var(--neon-blue); box-shadow: 0 0 25px rgba(0, 229, 255, 0.45), 0 12px 35px rgba(0,0,0,0.85); }
+        .center-pool.pool-team-b { border: 2px solid var(--neon-orange); box-shadow: 0 0 25px rgba(255, 145, 0, 0.45), 0 12px 35px rgba(0,0,0,0.85); }
+        
+        .action-boom { animation: card-hit 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes card-hit {
+            0% { transform: scale(1.15) rotate(-2deg); filter: brightness(1.4); }
+            100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+        }
+
+        .pool-cards-render { display: flex; justify-content: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; padding: 5px; }
+        
+        .render-card {
+            width: 60px; height: 90px; background: linear-gradient(135deg, #ffffff 0%, #fcfcfc 100%); border-radius: 6px; border: 1px solid #ccc; color: #111; box-shadow: -3px 4px 8px rgba(0,0,0,0.5), 0 1px 2px rgba(0,0,0,0.2); display: flex; flex-direction: column; justify-content: space-between; padding: 5px 6px; font-weight: 900; font-size: 1.2rem; position: relative;
+        }
+        .pool-team-a .render-card { border: 1px solid rgba(0, 229, 255, 0.7); }
+        .pool-team-b .render-card { border: 1px solid rgba(255, 145, 0, 0.7); }
+        .render-card.red-suit { color: #d32f2f; }
+        .render-card .card-suit-top { font-size: 0.9rem; line-height: 0.9rem; text-align: left; font-family: "Georgia", serif; }
+        .render-card .card-symbol-center { font-size: 1.5rem; text-align: center; width: 100%; margin-top: 2px; }
+        
+        .render-card.wildcard-glow {
+            border: 2px solid #ffeb3b !important;
+            box-shadow: 0 0 12px #ffd600, inset 0 0 8px rgba(255,215,0,0.4) !important;
+            background: linear-gradient(135deg, #fffde7 0%, #fff9c4 100%) !important;
+        }
+        .render-card.wildcard-glow::before {
+            content: "癞子"; position: absolute; top: 1px; right: 3px; font-size: 0.55rem; background: #ff6f00; color: #fff; padding: 0px 3px; border-radius: 3px; transform: scale(0.85); font-weight: bold;
+        }
+
+        .pool-pass-banner {
+            background: rgba(255, 0, 0, 0.15); padding: 4px 12px; border-radius: 6px; font-weight: bold; font-size: 0.95rem; display: inline-block; margin-bottom: 8px; border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .room-console { 
+            padding: 10px 15px; background: rgba(2, 10, 4, 0.9); border-top: 2px solid #111; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+            position: relative; overflow: visible !important; z-index: 25;
+        }
+        .action-bar { display: flex; gap: 12px; margin-bottom: 10px; position: relative; z-index: 30;}
+        .action-btn { padding: 8px 25px; border-radius: 6px; font-weight: 800; font-size: 0.95rem; cursor: pointer; border: 1px solid #fff; box-shadow: 0 4px 6px rgba(0,0,0,0.4); }
+        .btn-pass { background: linear-gradient(180deg, #cfd8dc 0%, #546e7a 100%); color: #1a252c; }
+        .btn-play { background: var(--btn-yellow); color: #3e1f00; }
+        .btn-swap { background: linear-gradient(180deg, #fff176 0%, #fbc02d 100%); color: #422100; border-color: #fdd835; }
+        .btn-host-action { background: var(--btn-purple); color: #fff; border-color: #e040fb; }
+
+        .jj-hand-wrapper { 
+            width: 100%; display: flex; justify-content: center; height: 155px; position: relative; padding-top: 15px; gap: 8px; overflow: visible !important;
+        }
+        .jj-card { 
+            width: 95px; height: 135px; background: linear-gradient(135deg, #ffffff 0%, #f5f5f5 100%); border-radius: 8px; color: #111; box-shadow: -4px 4px 10px rgba(0,0,0,0.4); position: relative; display: flex; flex-direction: column; padding: 6px 10px; font-weight: 900; font-size: 2.2rem; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; border: 1.5px solid #bbb; 
+            margin-left: 0; flex-shrink: 0; z-index: 5;
+        }
+        .jj-card:hover { transform: translateY(-20px); box-shadow: 0 12px 25px rgba(0,0,0,0.6); z-index: 10; }
+        
+        .jj-card.selected { 
+            transform: translateY(-40px); background: linear-gradient(135deg, #e0f7fa 0%, #b2ebf2 100%); border-color: #00bcd4; box-shadow: 0 15px 30px rgba(0,188,212,0.5); z-index: 50 !important; 
+        }
+        .jj-card.red-suit { color: #d32f2f; }
+        
+        .jj-card.hand-wildcard {
+            border: 1.5px solid #ffd600 !important;
+            background: linear-gradient(135deg, #fffde7 0%, #fef9c3 100%) !important;
+            box-shadow: -4px 4px 12px rgba(255,214,0,0.25), inset 0 0 6px rgba(255,235,59,0.3);
+        }
+        .jj-card.hand-wildcard::before {
+            content: "癞子"; position: absolute; top: 4px; right: 6px; font-size: 0.6rem; background: #e65100; color: #fff; padding: 1px 4px; border-radius: 4px; font-weight: bold; letter-spacing: 0px; line-height: 0.8rem; z-index: 5;
+        }
+
+        .card-suit-sub { font-size: 1.2rem; margin-top: -6px; font-family: "Georgia", serif; text-align: left; }
+        .jj-card::after { content: attr(data-suit); position: absolute; bottom: 2px; right: 8px; font-size: 3.2rem; opacity: 0.85; font-family: "Georgia", serif; line-height: 3.2rem; pointer-events: none; }
+        .jj-card.red-suit::after { color: #d32f2f; }
+
+        .side-panel-zone { width: 340px; height: 100%; background: #09120a; display: flex; flex-direction: column; padding: 15px; }
+        .side-title { font-size: 1rem; font-weight: bold; color: var(--gold); margin-bottom: 10px; border-left: 4px solid var(--gold); padding-left: 8px; }
+        
+        .jj-scoreboard { 
+            background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 8px; padding: 12px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.3); margin-bottom: 15px;
+        }
+        .score-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; align-items: center;}
+        .score-team-a { color: var(--neon-blue); font-weight: bold; }
+        .score-team-b { color: var(--neon-orange); font-weight: bold; }
+        .score-val { font-size: 1.4rem; font-weight: 900; font-family: 'Impact', sans-serif; }
+
+        .toast-log { 
+            flex: 1; background: rgba(0, 0, 0, 0.6); padding: 12px; border-radius: 8px; font-size: 0.85rem; border: 1px solid #1b5e20; overflow-y: auto; box-shadow: inset 0 2px 8px rgba(0,0,0,0.8);
+        }
+        .toast-log div { line-height: 1.3rem; border-bottom: 1px dashed rgba(27,94,32,0.15); padding: 4px 0; }
+        .dev-credit { font-size: 0.65rem; color: rgba(255,255,255,0.2); text-align: center; margin-top: 10px; font-family: monospace; }
+    </style>
+</head>
+<body>
+
+<div class="app-wrapper" id="appMatrixWrapper">
+    <div class="screen-lobby" id="lobbyScreen">
+        <div class="lobby-logo">砸tm六家</div>
+        <div class="lobby-sub">五局三胜 输了发钱 赖账4🐎</div>
+        <div class="lobby-panel">
+            <div class="jj-input-group"><input type="text" id="nicknameInput" placeholder="✍ ...输入您的玩家昵称..."></div>
+            <button class="jj-btn btn-gold" onclick="doCreateRoom()">创建房间 (做房主)</button>
+            <div style="text-align: center; margin: 15px 0; color: #4caf50; font-size: 0.85rem;">— 或加入已有对局 —</div>
+            <div class="jj-input-group"><input type="number" id="inviteCodeInput" placeholder="输入6位房间号..."></div>
+            <button class="jj-btn btn-outline" onclick="doJoinRoom()">连入房间战场</button>
+        </div>
+    </div>
+
+    <div class="screen-room" id="roomScreen">
+        <div class="main-table-zone">
+            <div class="room-header">
+                <div class="room-id" id="displayRoomId">房间号: ------</div>
+                <div style="font-weight: bold; color: #81c784;" id="topGlobalTip">准备就绪，自适应比例对齐缩放矩阵已激活</div>
+                <button class="exit-btn" onclick="exitRoom()">解散并退出</button>
+            </div>
+
+            <div class="poker-table-surface" id="tableSurface">
+                <div class="jj-seat" id="seat-0" onclick="clickSeat(0)">
+                    <div class="seat-avatar" id="avatar-0">1</div>
+                    <div class="seat-name" id="name-0">等候中</div>
+                    <div class="seat-status" id="status-0">空席</div>
+                </div>
+                <div class="jj-seat" id="seat-1" onclick="clickSeat(1)">
+                    <div class="seat-avatar" id="avatar-1">2</div>
+                    <div class="seat-name" id="name-1">等候中</div>
+                    <div class="seat-status" id="status-1">空席</div>
+                </div>
+                <div class="jj-seat" id="seat-2" onclick="clickSeat(2)">
+                    <div class="seat-avatar" id="avatar-2">3</div>
+                    <div class="seat-name" id="name-2">等候中</div>
+                    <div class="seat-status" id="status-2">空席</div>
+                </div>
+                <div class="jj-seat" id="seat-3" onclick="clickSeat(3)">
+                    <div class="seat-avatar" id="avatar-3">4</div>
+                    <div class="seat-name" id="name-3">等候中</div>
+                    <div class="seat-status" id="status-3">空席</div>
+                </div>
+                <div class="jj-seat" id="seat-4" onclick="clickSeat(4)">
+                    <div class="seat-avatar" id="avatar-4">5</div>
+                    <div class="seat-name" id="name-4">等候中</div>
+                    <div class="seat-status" id="status-4">空席</div>
+                </div>
+                <div class="jj-seat" id="seat-5" onclick="clickSeat(5)">
+                    <div class="seat-avatar" id="avatar-5">6</div>
+                    <div class="seat-name" id="name-5">等候中</div>
+                    <div class="seat-status" id="status-5">空席</div>
+                </div>
+
+                <div class="table-center-flow">
+                    <div class="center-btn-group">
+                        <button class="center-invite-btn" id="inviteBtn" onclick="copyRoomCode()">复制邀请房号</button>
+                        <button class="center-invite-btn" id="addBotBtn" style="background:#9c27b0; color:white; display:none;" onclick="addBotUser()">添加智能人机</button>
+                        <button class="center-invite-btn" id="clearBotBtn" style="background:#e91e63; color:white; display:none;" onclick="clearAllBots()">清空房间人机</button>
+                        <button class="center-invite-btn" id="readyBtn" style="background:#ff9800; color:#fff;" onclick="toggleReady()">准备就绪</button>
+                        <button class="center-invite-btn" id="startBtn" style="background:var(--btn-blue); color:white; display:none;" onclick="triggerDeal()">开始发牌</button>
+                    </div>
+                    <div class="center-pool" id="centerPool"></div>
+                </div>
+            </div>
+
+            <div class="room-console">
+                <div class="action-bar" id="gameActionBar" style="visibility: hidden;">
+                    <button class="action-btn btn-pass" onclick="clickPass()">过 (不要)</button>
+                    <button class="action-btn btn-play" onclick="clickPlay()">狠狠砸牌！</button>
+                </div>
+                <div class="action-bar" id="setupActionBar">
+                    <button class="action-btn btn-host-action" id="hostShuffleBtn" style="display:none;" onclick="hostTriggerRandomSeats()">🎲 房主随机换座</button>
+                    <button class="action-btn btn-swap" id="swapSeatToggleBtn" onclick="toggleSwapSeatMode()">点击自由换座</button>
+                </div>
+                <div class="jj-hand-wrapper" id="handContainer"></div>
+            </div>
+        </div>
+
+        <div class="side-panel-zone">
+            <div class="side-title">🏆 大番赛积分榜</div>
+            <div class="jj-scoreboard">
+                <div class="score-row">
+                    <span class="score-team-a">一三五 蓝队</span>
+                    <span class="score-val" id="scoreA" style="color:var(--neon-blue)">0 胜</span>
+                </div>
+                <div class="score-row">
+                    <span style="color:#aaa">累计平局</span>
+                    <span class="score-val" id="scoreDraw" style="color:#a5d6a7">0</span>
+                </div>
+                <div class="score-row">
+                    <span class="score-team-b">二四六 黄队</span>
+                    <span class="score-val" id="scoreB" style="color:var(--neon-orange)">0 胜</span>
+                </div>
+                <button class="jj-btn btn-outline" id="hostResetScoreBtn" style="display:none; font-size:0.8rem; padding: 6px; margin-top:10px;" onclick="hostResetScores()">🔄 清除并重置当前计分</button>
+            </div>
+
+            <div class="side-title">📋 赛事全景实况日志</div>
+            <div class="toast-log" id="toastLog"></div>
+            <div class="dev-credit">Fixed Matrix Resolution Edition · Live Control</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function runDeviceMatrixScale() {
+        const targetW = 1366; const targetH = 768;
+        const currentW = window.innerWidth; const currentH = window.innerHeight;
+        let scaleFactor = Math.min(currentW / targetW, currentH / targetH);
+        const wrapper = document.getElementById('appMatrixWrapper');
+        if (wrapper) { wrapper.style.transform = `scale(${scaleFactor})`; }
+    }
+    window.addEventListener('resize', runDeviceMatrixScale);
+    window.addEventListener('load', runDeviceMatrixScale);
+
+    const cardVals = ['4','5','6','7','8','9','10','J','Q','K','A','2','3','小王','大王'];
+    const wildcards = ['3','2','小王','大王'];
+
+    let cachedId = localStorage.getItem('zaliujia_my_id') || ("p_" + Math.floor(Math.random() * 100000));
+    localStorage.setItem('zaliujia_my_id', cachedId);
+
+    let roomState = {
+        myNickname: "", myId: cachedId, mySeatIndex: -1, isHost: false, roomId: "",
+        scores: { A: 0, B: 0, drawCount: 0 },
+        players: Array(6).fill(null).map(() => ({ id: null, name: "等候加入...", status: "空席" })),
+        myHand: [], currentTurn: -1, finishOrder: [],
+        lastPlay: { seatIndex: -1, cards: [], rank: -1 }, passCount: 0, allHands: []
+    };
+
+    let mqttClient = null, roomTopic = "";
+    let isSwapSeatMode = false;
+
+    let audioCtx = null;
+    function playCardDropSound() {
+        try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            let osc = audioCtx.createOscillator(); let gain = audioCtx.createGain();
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(160, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.12);
+            gain.gain.setValueAtTime(0.6, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+        } catch (e) { }
+    }
+
+    function speakText(text) {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel(); 
+            let utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-CN'; utterance.rate = 1.3; window.speechSynthesis.speak(utterance);
+        }
+    }
+
+    function showToast(text, seatIndex = -1) {
+        const tl = document.getElementById('toastLog'); let color = '#4af626';
+        if (seatIndex !== -1) { color = (seatIndex % 2 === 0) ? 'var(--neon-blue)' : 'var(--neon-orange)'; }
+        tl.innerHTML += `<div style="color:${color}">• ${text}</div>`; tl.scrollTop = tl.scrollHeight;
+    }
+
+    function switchScreen(toRoom) {
+        document.getElementById('lobbyScreen').style.display = toRoom ? 'none' : 'flex';
+        document.getElementById('roomScreen').style.display = toRoom ? 'flex' : 'none';
+        if (toRoom) { isSwapSeatMode = false; speakText("开局"); setTimeout(runDeviceMatrixScale, 100); }
+    }
+
+    function hostBackupStateToStorage() {
+        if (roomState.isHost && roomState.roomId) {
+            localStorage.setItem('zaliujia_host_room_id', roomState.roomId);
+            localStorage.setItem('zaliujia_host_state_snapshot', JSON.stringify(roomState));
+        }
+    }
+
+    function clearAllBotsData() {
+        for (let i = 0; i < 6; i++) {
+            if (roomState.players[i] && roomState.players[i].id && roomState.players[i].id.startsWith("bot_")) {
+                roomState.players[i] = { id: null, name: "等候加入...", status: "空席" };
+            }
+        }
+    }
+
+    function clearAllBots() {
+        if (!roomState.isHost) return;
+        clearAllBotsData(); showToast("房主清空了所有人机机器人", -1); updateTableUI();
+        syncRoomToNetwork();
+    }
+
+    function hostTriggerRandomSeats() {
+        if (!roomState.isHost || roomState.currentTurn !== -1) return;
+        let activePlayers = roomState.players.filter(p => p.id !== null); if (activePlayers.length === 0) return;
+        let newSeats = Array(6).fill(null).map(() => ({ id: null, name: "等候加入...", status: "空席" }));
+        for (let i = activePlayers.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [activePlayers[i], activePlayers[j]] = [activePlayers[j], activePlayers[i]]; }
+        activePlayers.forEach((player, idx) => { newSeats[idx] = player; }); roomState.players = newSeats;
+        roomState.mySeatIndex = roomState.players.findIndex(p => p.id === roomState.myId);
+        showToast("🎲 房主执行了全体选手乱序随机换座！", -1); updateTableUI();
+        syncRoomToNetwork();
+    }
+
+    function hostResetScores() {
+        if (!roomState.isHost) return;
+        if (confirm("确定要将蓝黄两队的积分重置清零吗？")) {
+            roomState.scores = { A: 0, B: 0, drawCount: 0 }; showToast("🔄 房主重置清空了累计大番赛积分榜。", -1); updateTableUI();
+            syncRoomToNetwork();
+        }
+    }
+
+    function toggleSwapSeatMode() {
+        if (roomState.currentTurn !== -1) return;
+        isSwapSeatMode = !isSwapSeatMode; const surface = document.getElementById('tableSurface'); const toggleBtn = document.getElementById('swapSeatToggleBtn');
+        if (isSwapSeatMode) { surface.classList.add('swap-mode-active'); toggleBtn.innerText = "锁定当前席位"; showToast("自由换座激活：点击高亮空位移席", -1); } 
+        else { surface.classList.remove('swap-mode-active'); toggleBtn.innerText = "点击自由换座"; }
+    }
+
+    function generateCardHTML(cardStr) {
+        let suit = '', val = '';
+        if (cardStr.includes('大王') || cardStr.includes('小王')) { val = cardStr; } 
+        else { suit = cardStr.charAt(0); val = cardStr.substring(1); }
+        let isRed = (suit === '♥' || suit === '♦' || val === '大王' || val === '3');
+        let isWild = wildcards.includes(val);
+        return `<div class="render-card ${isRed ? 'red-suit' : ''} ${isWild ? 'wildcard-glow' : ''}"><div class="card-suit-top">${suit}</div><div class="card-symbol-center">${val}</div></div>`;
+    }
+
+    function clickSeat(idx) {
+        if (!isSwapSeatMode || roomState.currentTurn !== -1 || roomState.mySeatIndex === -1) return; if (roomState.players[idx].id) return;
+        sendNetworkMsg({ type: 'SWAP_SEAT_SYNC', oldSeat: roomState.mySeatIndex, newSeat: idx, senderId: roomState.myId, nickname: roomState.myNickname });
+        toggleSwapSeatMode();
+    }
+
+    function connectToNetwork(roomId) {
+        mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt'); roomTopic = 'zaliujia/room/' + roomId;
+        mqttClient.on('connect', () => {
+            mqttClient.subscribe(roomTopic, (err) => {
+                if (!err) {
+                    showToast("数据网连成功，房间号: " + roomId, -1);
+                    if (roomState.isHost) {
+                        showToast("⚡ 房主重连就位，正在静默向全网同步恢复战场实况...", -1);
+                        syncRoomToNetwork();
+                    } else {
+                        sendNetworkMsg({ type: 'REQ_JOIN', senderId: roomState.myId, nickname: roomState.myNickname });
+                    }
+                }
+            });
+        });
+        mqttClient.on('message', (topic, message) => { try { handleIncomingMsg(JSON.parse(message.toString())); } catch (e) { } });
+    }
+
+    function sendNetworkMsg(obj) { if (mqttClient && mqttClient.connected) mqttClient.publish(roomTopic, JSON.stringify(obj)); }
+    
+    function syncRoomToNetwork() {
+        if (roomState.isHost) {
+            sendNetworkMsg({ type: 'SYNC_ROOM', players: roomState.players, scores: roomState.scores, allHands: roomState.allHands, currentTurn: roomState.currentTurn, lastPlay: roomState.lastPlay, passCount: roomState.passCount, finishOrder: roomState.finishOrder });
+            hostBackupStateToStorage();
+        }
+    }
+
+    function checkAndTriggerSmartHintOrAutoPass() {
+        if (roomState.lastPlay.seatIndex === -1 || roomState.lastPlay.seatIndex === roomState.mySeatIndex) return;
+        let reqLen = roomState.lastPlay.cards.length; let reqRank = roomState.lastPlay.rank; let myHand = roomState.myHand;
+        
+        let isLastPlayJoker = roomState.lastPlay.cards.some(c => c.includes('大王'));
+        if (isLastPlayJoker && reqLen === 1) {
+            showToast("💡 智能提示：上家出单张大王，您手中当前无牌可管。", roomState.mySeatIndex);
+            return;
+        }
+
+        let bestComboIndices = [];
+        if (reqLen === 1) {
+            let minRankFound = 999; let targetIdx = -1;
+            myHand.forEach((card, idx) => {
+                let rank = cardVals.indexOf(card.val); 
+                if (rank > reqRank && rank < minRankFound) { minRankFound = rank; targetIdx = idx; }
+            });
+            if (targetIdx !== -1) bestComboIndices.push(targetIdx);
+        } else {
+            let countsMap = {};
+            myHand.forEach((card, idx) => { if (!wildcards.includes(card.val)) { if (!countsMap[card.val]) countsMap[card.val] = []; countsMap[card.val].push(idx); } });
+            let minRankFound = 999; let bestVal = null;
+            for (let val in countsMap) {
+                let rank = cardVals.indexOf(val); 
+                if (countsMap[val].length === reqLen && rank > reqRank) { 
+                    if (rank < minRankFound) { minRankFound = rank; bestVal = val; } 
+                }
+            }
+            if (bestVal) { bestComboIndices = countsMap[bestVal]; }
+        }
+
+        if (bestComboIndices.length === 0) {
+            showToast("💡 智能提示：检测到您手中当前无牌可管。", roomState.mySeatIndex);
+            return;
+        }
+
+        const children = document.getElementById('handContainer').children;
+        for (let i = 0; i < children.length; i++) { children[i].classList.remove('selected'); }
+        bestComboIndices.forEach(idx => { if (children[idx]) children[idx].classList.add('selected'); });
+        showToast("💡 智能助手已自动为您预选了管上上家的最小组合牌！", roomState.mySeatIndex);
+    }
+
+    function handleIncomingMsg(msg) {
+        if (msg.type === 'JOIN_REJECT' && msg.targetId === roomState.myId) { alert("⚠️ 拒绝加入: " + msg.reason); if (mqttClient) mqttClient.end(); switchScreen(false); return; }
+
+        if (msg.type === 'REQ_JOIN' && roomState.isHost) {
+            let cleanMsgName = msg.nickname.replace("(房主)","").replace("(我)","").trim();
+            let existingSeatIdx = roomState.players.findIndex(p => p.id && p.name.replace("(房主)","").replace("(我)","").trim() === cleanMsgName);
+            
+            if (existingSeatIdx !== -1) {
+                roomState.players[existingSeatIdx].id = msg.senderId;
+                showToast(`⚡ 选手【${cleanMsgName}】名字匹配成功，已完美恢复重连进场！`, existingSeatIdx);
+                syncRoomToNetwork();
+                return;
+            }
+
+            let isDupId = roomState.players.some(p => p.id === msg.senderId);
+            if (isDupId) return syncRoomToNetwork();
+            
+            let idx = roomState.players.findIndex(p => !p.id);
+            if (idx !== -1) { 
+                roomState.players[idx] = { id: msg.senderId, name: msg.nickname, status: "未准备" }; 
+                syncRoomToNetwork();
+            } else {
+                sendNetworkMsg({ type: 'JOIN_REJECT', targetId: msg.senderId, reason: '房间已满员！' });
+            }
+        }
+
+        if (msg.type === 'SYNC_ROOM') { 
+            if (roomState.isHost && msg.senderId !== roomState.myId) return;
+
+            roomState.players = msg.players; 
+            roomState.scores = msg.scores; 
+            if (msg.allHands) roomState.allHands = msg.allHands;
+            if (msg.currentTurn !== undefined) roomState.currentTurn = msg.currentTurn;
+            if (msg.lastPlay) roomState.lastPlay = msg.lastPlay;
+            if (msg.passCount !== undefined) roomState.passCount = msg.passCount;
+            if (msg.finishOrder) roomState.finishOrder = msg.finishOrder;
+
+            roomState.mySeatIndex = roomState.players.findIndex(p => p.id === roomState.myId); 
+            
+            if (roomState.currentTurn !== -1 && roomState.allHands && roomState.allHands[roomState.mySeatIndex]) {
+                roomState.myHand = roomState.allHands[roomState.mySeatIndex];
+                renderJJHand();
+                document.getElementById('topGlobalTip').innerText = `断线重连成功！轮到物理席位 ${roomState.currentTurn + 1}`;
+            }
+            updateTableUI(); 
+        }
+
+        if (msg.type === 'TOGGLE_READY_STATUS') { if (roomState.players[msg.seatIndex]) { roomState.players[msg.seatIndex].status = msg.status; updateTableUI(); } }
+        
+        if (msg.type === 'SWAP_SEAT_SYNC') {
+            let oldS = msg.oldSeat, newS = msg.newSeat; let targetPlayerStatus = roomState.players[oldS] ? roomState.players[oldS].status : "未准备";
+            roomState.players[oldS] = { id: null, name: "等候加入...", status: "空席" };
+            roomState.players[newS] = { id: msg.senderId, name: msg.nickname, status: targetPlayerStatus === "空席" ? "未准备" : targetPlayerStatus };
+            roomState.mySeatIndex = roomState.players.findIndex(p => p.id === roomState.myId); showToast(`【${msg.nickname}】换到席位 ${newS + 1}`, newS); updateTableUI();
+            if(roomState.isHost) { syncRoomToNetwork(); }
+        }
+        if (msg.type === 'DEAL_CARDS') {
+            roomState.currentTurn = msg.currentTurn; roomState.finishOrder = []; roomState.lastPlay = { seatIndex: -1, cards: [], rank: -1 }; roomState.passCount = 0; roomState.allHands = msg.hands;
+            if (msg.players) roomState.players = msg.players; if (roomState.mySeatIndex !== -1) { roomState.myHand = msg.hands[roomState.mySeatIndex]; renderJJHand(); }
+            showToast(`对局开始！轮到【${roomState.players[roomState.currentTurn].name}】(手握红桃4) 首发砸牌！`, roomState.currentTurn);
+            document.getElementById('topGlobalTip').innerText = `对局进行中...轮到物理席位 ${roomState.currentTurn + 1}`;
+            document.getElementById('centerPool').style.display = "none"; updateTableUI(); checkAndRunBotTurn();
+            if (roomState.mySeatIndex === roomState.currentTurn) { setTimeout(checkAndTriggerSmartHintOrAutoPass, 300); } speakText("发牌");
+        }
+
+        if (msg.type === 'ACTION') {
+            const pool = document.getElementById('centerPool'); pool.style.display = "block"; pool.className = "center-pool action-boom"; void pool.offsetWidth; 
+            let dName = (msg.senderId === roomState.myId) ? "我" : msg.nickname; let isTeamA = (msg.seatIndex % 2 === 0); let teamColor = isTeamA ? 'var(--neon-blue)' : 'var(--neon-orange)';
+            pool.innerHTML = ""; pool.className = "center-pool action-boom " + (isTeamA ? 'pool-team-a' : 'pool-team-b');
+
+            let isHandClear = false;
+
+            if (msg.actionType === 'PLAY') {
+                roomState.lastPlay = { seatIndex: msg.seatIndex, cards: msg.cards, rank: msg.rank, ownerName: dName, ownerTeamColor: teamColor }; 
+                roomState.passCount = 0;
+                let cardsRenderHTML = msg.cards.map(c => generateCardHTML(c)).join('');
+                pool.innerHTML = `<span style='color:${teamColor};font-weight:900;'>【${dName}】狠狠砸出 (${msg.cards.length}张炸弹)：</span><div class="pool-cards-render">${cardsRenderHTML}</div>`;
+                showToast(`【${dName}】砸牌 (${msg.cards.length}张): ${msg.cards.join(" ")}`, msg.seatIndex); playCardDropSound();
+                let cleanVal = msg.cards[0].replace(/[♠♥♣♦]/g, ""); speakText(cleanVal);
+                if (msg.cardsLeft === 0) isHandClear = true;
+            } else {
+                roomState.passCount++; 
+                showToast(`【${dName}】选择不要(过牌)`, msg.seatIndex); speakText("不要");
+                
+                if (roomState.lastPlay && roomState.lastPlay.cards && roomState.lastPlay.cards.length > 0) {
+                    let oldCardsHTML = roomState.lastPlay.cards.map(c => generateCardHTML(c)).join('');
+                    pool.innerHTML = `
+                        <div class="pool-pass-banner" style="color:${teamColor}; box-shadow: 0 0 10px ${teamColor};">❌ 【${dName}】 选择不要</div>
+                        <br>
+                        <span style='color:${roomState.lastPlay.ownerTeamColor}; opacity:0.65; font-size:0.85rem;'>当前场上最大牌（由【${roomState.lastPlay.ownerName}】发出）：</span>
+                        <div class="pool-cards-render" style="opacity:0.85;">${oldCardsHTML}</div>
+                    `;
+                } else {
+                    pool.innerHTML = `<div class="pool-pass-tip" style="color:${teamColor}">【${dName}】 不要 (过)</div>`;
+                }
+            }
+            
+            if (roomState.players[msg.seatIndex]) {
+                roomState.players[msg.seatIndex].status = (msg.cardsLeft === 0) ? "已出完" : "剩" + msg.cardsLeft + "张";
+                if (msg.cardsLeft === 0 && !roomState.finishOrder.includes(msg.seatIndex)) {
+                    roomState.finishOrder.push(msg.seatIndex);
+                }
+            }
+            if (msg.scores) roomState.scores = msg.scores; if (msg.allHands) roomState.allHands = msg.allHands;
+            
+            let teamAFin = [0, 2, 4].every(i => roomState.players[i].status === "已出完"), teamBFin = [1, 3, 5].every(i => roomState.players[i].status === "已出完");
+            if (teamAFin || teamBFin) {
+                let myTeam = roomState.mySeatIndex % 2, firstSeat = roomState.finishOrder[0], firstTeam = firstSeat % 2, resText = "";
+                if (roomState.isHost) { if (firstTeam === 0 && teamAFin) roomState.scores.A++; else if (firstTeam === 1 && teamBFin) roomState.scores.B++; else roomState.scores.drawCount++; }
+                if (firstTeam === myTeam) { resText = (myTeam === 0 ? teamAFin : teamBFin) ? "🎉 完胜！我方斩获头游且全员全出！" : "🤝 打平！我方抢下头游但队友未能全出。"; } 
+                else { resText = (firstTeam === 0 ? teamAFin : teamBFin) ? "❌ 完败！对方夺得头游且全员全出！" : "🤝 打平！对方获得头游但未能全员出完。"; }
+                showToast(resText, -1); if(resText.includes("完胜")) speakText("漂亮"); else if(resText.includes("完败")) speakText("输了"); else speakText("平局");
+                setTimeout(() => {
+                    roomState.myHand = []; document.getElementById('handContainer').innerHTML = ""; pool.style.display = "none"; document.getElementById('gameActionBar').style.visibility = "hidden";
+                    roomState.currentTurn = -1; roomState.finishOrder = []; roomState.lastPlay = { seatIndex: -1, cards: [], rank: -1 }; roomState.passCount = 0; roomState.allHands = [];
+                    document.getElementById('topGlobalTip').innerText = `本轮结束，等待房主发牌`;
+                    for (let i = 0; i < 6; i++) { if (roomState.players[i].id) roomState.players[i].status = (roomState.players[i].id.startsWith("bot_")) ? "已准备" : "未准备"; }
+                    if (roomState.isHost) { syncRoomToNetwork(); } updateTableUI();
+                }, 4000); return;
+            }
+            
+            let nextTurn = roomState.currentTurn;
+            do { 
+                nextTurn = (nextTurn + 1) % 6; 
+            } while (roomState.players[nextTurn].status === "已出完" && nextTurn !== roomState.currentTurn);
+            roomState.currentTurn = nextTurn;
+            
+            if (isHandClear) {
+                roomState.lastPlay = { seatIndex: -1, cards: [], rank: -1 }; 
+                roomState.passCount = 0;
+            } else {
+                let activeP = roomState.players.filter(p => p.id && p.status !== "已出完").length;
+                if (roomState.lastPlay.seatIndex !== -1 && (roomState.currentTurn === roomState.lastPlay.seatIndex || roomState.passCount >= activeP - 1)) {
+                    roomState.lastPlay = { seatIndex: -1, cards: [], rank: -1 }; roomState.passCount = 0;
+                    setTimeout(() => { if (roomState.lastPlay.seatIndex === -1) pool.style.display = "none"; }, 800);
+                }
+            }
+            
+            document.getElementById('topGlobalTip').innerText = `对局进行中...轮到物理席位 ${roomState.currentTurn + 1}`;
+            updateTableUI(); 
+            if (roomState.mySeatIndex === roomState.currentTurn && roomState.myHand.length > 0) { 
+                setTimeout(checkAndTriggerSmartHintOrAutoPass, 300); 
+            } 
+            checkAndRunBotTurn();
+            if (roomState.isHost) hostBackupStateToStorage();
+        }
+    }
+
+    function doCreateRoom() {
+        const name = document.getElementById('nicknameInput').value.trim(); if (!name) return alert("✍ 请输入玩家昵称！");
+        
+        let lastHostStateRaw = localStorage.getItem('zaliujia_host_state_snapshot');
+        if (lastHostStateRaw) {
+            let parsed = JSON.parse(lastHostStateRaw);
+            let cleanCurrentName = name.replace("(房主)","").replace("(我)","").trim();
+            let cleanSavedName = parsed.myNickname.replace("(房主)","").replace("(我)","").trim();
+            
+            if (cleanCurrentName === cleanSavedName && parsed.roomId) {
+                showToast("⚡ 系统识别：原对局房主【重连身份挂载成功】，恢复原局中...", -1);
+                roomState = parsed; 
+                roomState.myId = cachedId; 
+                document.getElementById('displayRoomId').innerText = "房间号: " + roomState.roomId;
+                switchScreen(true);
+                updateTableUI();
+                if (roomState.myHand.length > 0) renderJJHand();
+                connectToNetwork(roomState.roomId);
+                return;
+            }
+        }
+
+        roomState.myNickname = name; roomState.isHost = true; roomState.roomId = Math.floor(Math.random() * 900000 + 100000).toString(); roomState.mySeatIndex = 0;
+        roomState.players[0] = { id: roomState.myId, name: name + "(房主)", status: "未准备" };
+        document.getElementById('displayRoomId').innerText = "房间号: " + roomState.roomId; switchScreen(true); updateTableUI(); connectToNetwork(roomState.roomId);
+    }
+
+    function doJoinRoom() {
+        const code = document.getElementById('inviteCodeInput').value.trim(), name = document.getElementById('nicknameInput').value.trim();
+        if (!name) return alert("✍ 请输入玩家昵称！"); if (!code || code.length !== 6) return alert("请输入6位有效房号！");
+        
+        let lastHostStateRaw = localStorage.getItem('zaliujia_host_state_snapshot');
+        if (lastHostStateRaw) {
+            let parsed = JSON.parse(lastHostStateRaw);
+            if (parsed.roomId === code && name.replace("(房主)","").trim() === parsed.myNickname.replace("(房主)","").trim()) {
+                roomState = parsed;
+                document.getElementById('displayRoomId').innerText = "房间号: " + code;
+                switchScreen(true); updateTableUI(); if (roomState.myHand.length > 0) renderJJHand();
+                connectToNetwork(code);
+                return;
+            }
+        }
+
+        roomState.myNickname = name; roomState.isHost = false; roomState.roomId = code;
+        document.getElementById('displayRoomId').innerText = "房间号: " + code; switchScreen(true); connectToNetwork(code);
+    }
+
+    function addBotUser() {
+        if (!roomState.isHost) return; let idx = roomState.players.findIndex(p => !p.id); if (idx === -1) return alert("机位已满！");
+        roomState.players[idx] = { id: "bot_" + Math.floor(Math.random() * 90000 + 10000), name: "🤖人机_" + (idx + 1), status: "已准备" }; updateTableUI();
+        syncRoomToNetwork();
+    }
+
+    function toggleReady() {
+        if (roomState.mySeatIndex === -1) return; let cur = roomState.players[roomState.mySeatIndex].status;
+        roomState.players[roomState.mySeatIndex].status = (cur === "已准备") ? "未准备" : "已准备"; updateTableUI();
+        sendNetworkMsg({ type: 'TOGGLE_READY_STATUS', seatIndex: roomState.mySeatIndex, status: roomState.players[roomState.mySeatIndex].status });
+    }
+
+    function copyRoomCode() {
+        if (roomState.roomId) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(roomState.roomId).then(() => alert("房号已复制！")).catch(() => alert("复制失败，请手动记录房号。"));
+            } else {
+                const textarea = document.createElement("textarea"); textarea.value = roomState.roomId;
+                document.body.appendChild(textarea); textarea.select(); document.execCommand("copy");
+                document.body.removeChild(textarea); alert("房号已复制(备用通道)！");
+            }
+        }
+    }
+
+    function triggerDeal() {
+        if (!roomState.isHost) return; if (!roomState.players.every(p => p.id && p.status === "已准备")) return alert("⚠️ 还有选手未就绪！");
+        let deck = []; for (let v of ['4','5','6','7','8','9','10','J','Q','K','A','2','3']) { for (let s of ['♠', '♥', '♣', '♦']) { deck.push({ val: v, suit: s }); } }
+        deck.push({ val: '小王', suit: '' }, { val: '大王', suit: '' }); for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+        let totalHands = [], firstTurn = 0;
+        for (let p = 0; p < 6; p++) {
+            let hand = deck.slice(p * 9, (p + 1) * 9); hand.sort((a,b) => cardVals.indexOf(a.val) - cardVals.indexOf(b.val)); totalHands.push(hand); if (hand.some(c => c.val === '4' && c.suit === '♥')) firstTurn = p;
+        }
+        roomState.currentTurn = firstTurn; roomState.finishOrder = []; for (let i = 0; i < 6; i++) if (roomState.players[i].id) roomState.players[i].status = "剩9张";
+        sendNetworkMsg({ type: 'DEAL_CARDS', hands: totalHands, currentTurn: firstTurn, players: roomState.players });
+        hostBackupStateToStorage();
+    }
+
+    function checkAndRunBotTurn() { if (roomState.isHost && roomState.currentTurn !== -1 && roomState.players[roomState.currentTurn]?.id?.startsWith("bot_")) { setTimeout(() => runBotBrain(roomState.currentTurn), 1200); } }
+
+    function runBotBrain(botIdx) {
+        if (!roomState.isHost) return; let botHand = roomState.allHands[botIdx] || []; if (botHand.length === 0) return;
+        let reqLen = (roomState.lastPlay.seatIndex !== -1 && roomState.lastPlay.seatIndex !== botIdx) ? roomState.lastPlay.cards.length : 0;
+        let reqRank = (roomState.lastPlay.seatIndex !== -1 && roomState.lastPlay.seatIndex !== botIdx) ? roomState.lastPlay.rank : -1;
+        let played = [], finalRank = -1;
+        if (reqLen === 0) { played = [botHand[0]]; finalRank = cardVals.indexOf(botHand[0].val); }
+        else if (reqLen === 1) { let found = botHand.find(c => cardVals.indexOf(c.val) > reqRank); if (found) { played = [found]; finalRank = cardVals.indexOf(found.val); } }
+        else {
+            let counts = {}; botHand.forEach(c => { if (!wildcards.includes(c.val)) counts[c.val] = (counts[c.val] || 0) + 1; });
+            for (let val in counts) { if (counts[val] >= reqLen && cardVals.indexOf(val) > reqRank) { played = botHand.filter(c => c.val === val).slice(0, reqLen); finalRank = cardVals.indexOf(val); break; } }
+        }
+        if (played.length > 0) {
+            roomState.allHands[botIdx] = botHand.filter(c => !played.includes(c)); if (roomState.allHands[botIdx].length === 0 && !roomState.finishOrder.includes(botIdx)) roomState.finishOrder.push(botIdx);
+            sendNetworkMsg({ type: 'ACTION', senderId: 'bot', nickname: roomState.players[botIdx].name, seatIndex: botIdx, actionType: 'PLAY', cards: played.map(c => (c.suit + c.val)), rank: finalRank, cardsLeft: roomState.allHands[botIdx].length, scores: roomState.scores, allHands: roomState.allHands });
+        } else { sendNetworkMsg({ type: 'ACTION', senderId: 'bot', nickname: roomState.players[botIdx].name, seatIndex: botIdx, actionType: 'PASS', cardsLeft: botHand.length, scores: roomState.scores, allHands: roomState.allHands }); }
+    }
+
+    function updateTableUI() {
+        let hasEmpty = roomState.players.some(p => !p.id); let hasBots = roomState.players.some(p => p.id && p.id.startsWith("bot_"));
+        let baseAnchor = roomState.mySeatIndex !== -1 ? roomState.mySeatIndex : 0;
+        
+        for (let i = 0; i < 6; i++) {
+            let p = roomState.players[i]; let viewSlotIndex = (i - baseAnchor + 6) % 6; let seatEl = document.getElementById(`seat-${i}`);
+            seatEl.className = `jj-seat view-slot-${viewSlotIndex}`; document.getElementById(`name-${i}`).innerText = p.name; document.getElementById(`status-${i}`).innerText = p.status; document.getElementById(`avatar-${i}`).innerText = i + 1;
+            if (i % 2 === 0) seatEl.classList.add('t-a'); else seatEl.classList.add('t-b'); if (p.id === roomState.myId) seatEl.classList.add('is-me'); if (roomState.currentTurn !== -1 && i === roomState.currentTurn) seatEl.classList.add('active-turn');
+        }
+        document.getElementById('scoreA').innerText = roomState.scores.A + " 胜"; document.getElementById('scoreB').innerText = roomState.scores.B + " 胜"; document.getElementById('scoreDraw').innerText = roomState.scores.drawCount || 0;
+        document.getElementById('addBotBtn').style.display = (roomState.isHost && hasEmpty && roomState.currentTurn === -1) ? "inline-block" : "none";
+        document.getElementById('clearBotBtn').style.display = (roomState.isHost && hasBots && roomState.currentTurn === -1) ? "inline-block" : "none";
+        document.getElementById('hostShuffleBtn').style.display = (roomState.isHost && roomState.currentTurn === -1) ? "inline-block" : "none";
+        document.getElementById('hostResetScoreBtn').style.display = roomState.isHost ? "block" : "none";
+        
+        let rBtn = document.getElementById('readyBtn');
+        if (roomState.myHand.length === 0 && roomState.mySeatIndex !== -1) {
+            rBtn.style.display = (roomState.players[roomState.mySeatIndex].id && roomState.players[roomState.mySeatIndex].id.startsWith("bot_")) ? "none" : "inline-block";
+            rBtn.innerText = (roomState.players[roomState.mySeatIndex].status === "已准备") ? "取消准备" : "准备就绪";
+        } else { rBtn.style.display = "none"; }
+        
+        document.getElementById('startBtn').style.display = (roomState.isHost && roomState.players.every(p => p.id && p.status === "已准备") && roomState.myHand.length === 0) ? "inline-block" : "none";
+        
+        let isMyTurn = (roomState.mySeatIndex === roomState.currentTurn && roomState.myHand.length > 0);
+        document.getElementById('gameActionBar').style.visibility = isMyTurn ? "visible" : "hidden";
+        document.getElementById('setupActionBar').style.display = (roomState.currentTurn === -1) ? "flex" : "none";
+    }
+
+    function renderJJHand() {
+        const container = document.getElementById('handContainer'); container.innerHTML = "";
+        roomState.myHand.forEach((card, index) => {
+            const cardEl = document.createElement('div'); 
+            let isRed = (card.suit === '♥' || card.suit === '♦' || card.val === '大王' || card.val === '3');
+            let isWild = wildcards.includes(card.val);
+            
+            cardEl.className = `jj-card ${isRed ? 'red-suit' : ''} ${isWild ? 'hand-wildcard' : ''}`;
+            cardEl.setAttribute('data-suit', card.suit);
+            cardEl.innerHTML = `<div style="text-align: left; line-height:2.2rem;">${card.val}</div><div class="card-suit-sub">${card.suit}</div>`;
+            cardEl.onclick = () => cardEl.classList.toggle('selected'); 
+            container.appendChild(cardEl);
+        });
+    }
+
+    function clickPlay() {
+        if (roomState.currentTurn !== roomState.mySeatIndex) return showToast("⚠️ 尚未到达你的出牌回合！", -1);
+        const selectedEls = document.querySelectorAll('.jj-card.selected'); 
+        if (selectedEls.length === 0) return showToast("⚠️ 你还没有选择需要打出的牌！", -1);
+        
+        let playedCards = [], newHand = [], children = Array.from(document.getElementById('handContainer').children);
+        children.forEach((el, idx) => { if (el.classList.contains('selected')) playedCards.push(roomState.myHand[idx]); else newHand.push(roomState.myHand[idx]); });
+        
+        if (roomState.lastPlay.seatIndex !== -1 && roomState.lastPlay.seatIndex !== roomState.mySeatIndex) {
+            if (playedCards.length !== roomState.lastPlay.cards.length) {
+                return showToast(`⚠️ 压牌张数不匹配！上家出了 ${roomState.lastPlay.cards.length} 张牌！`, -1);
+            }
+        }
+
+        let vals = playedCards.map(c => c.val);
+        let nats = vals.filter(v => !wildcards.includes(v));
+        
+        if ([...new Set(nats)].length > 1) {
+            return showToast("⚠️ 牌型错误：所选的普通卡牌点数必须保持一致（支持混搭任意癞子）！", -1);
+        }
+        
+        let myRank = nats.length > 0 ? cardVals.indexOf(nats[0]) : Math.max(...vals.map(v => cardVals.indexOf(v)));
+        
+        if (roomState.lastPlay.seatIndex !== -1 && roomState.lastPlay.seatIndex !== roomState.mySeatIndex) {
+            if (myRank <= roomState.lastPlay.rank) return showToast("⚠️ 牌点太小，无法压制上家！", -1);
+        }
+        
+        roomState.myHand = newHand; 
+        renderJJHand(); 
+        roomState.allHands[roomState.mySeatIndex] = roomState.myHand;
+        
+        if (roomState.myHand.length === 0 && !roomState.finishOrder.includes(roomState.mySeatIndex)) {
+            roomState.finishOrder.push(roomState.mySeatIndex);
+        }
+        
+        sendNetworkMsg({ type: 'ACTION', senderId: roomState.myId, nickname: roomState.myNickname, seatIndex: roomState.mySeatIndex, actionType: 'PLAY', cards: playedCards.map(c => (c.suit + c.val)), rank: myRank, cardsLeft: roomState.myHand.length, scores: roomState.scores, allHands: roomState.allHands });
+    }
+
+    function clickPass() {
+        if (roomState.currentTurn !== roomState.mySeatIndex) return;
+        sendNetworkMsg({ type: 'ACTION', senderId: roomState.myId, nickname: roomState.myNickname, seatIndex: roomState.mySeatIndex, actionType: 'PASS', cardsLeft: roomState.myHand.length, scores: roomState.scores, allHands: roomState.allHands });
+    }
+
+    function exitRoom() { 
+        if (confirm("确定拆散并退出当前对局？")) { 
+            if (roomState.isHost) {
+                localStorage.removeItem('zaliujia_host_room_id');
+                localStorage.removeItem('zaliujia_host_state_snapshot');
+            }
+            if (mqttClient) mqttClient.end(); 
+            switchScreen(false); 
+            roomState.myHand = []; 
+            document.getElementById('handContainer').innerHTML = ""; 
+            document.getElementById('centerPool').style.display = "none"; 
+            document.getElementById('gameActionBar').style.visibility = "hidden"; 
+        } 
+    }
+</script>
+</body>
+</html>
